@@ -11,6 +11,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Riorganizza i file nelle cartelle giuste
+        run: |
+          mkdir -p Presente/Assets.xcassets/AppIcon.appiconset Config
+          # Sposta i file Swift che sono finiti nella cartella principale
+          for f in *.swift; do [ -e "$f" ] && mv "$f" Presente/; done
+          # Catalogo icone
+          echo '{"info":{"author":"xcode","version":1}}' > Presente/Assets.xcassets/Contents.json
+          if [ -f icon.png ]; then mv icon.png Presente/Assets.xcassets/AppIcon.appiconset/icon.png; fi
+          if [ -f Presente/Assets.xcassets/AppIcon.appiconset/icon.png ]; then
+            echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Presente/Assets.xcassets/AppIcon.appiconset/Contents.json
+          else
+            echo '{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Presente/Assets.xcassets/AppIcon.appiconset/Contents.json
+          fi
+          rm -f Contents.json
+          # Configurazione del progetto
+          cat > project.yml <<'EOF'
+          name: Presente
+          options:
+            bundleIdPrefix: it.presente
+            deploymentTarget:
+              iOS: "17.0"
+          settings:
+            base:
+              SWIFT_VERSION: "5.0"
+              MARKETING_VERSION: "1.0"
+              CURRENT_PROJECT_VERSION: "1"
+          targets:
+            Presente:
+              type: application
+              platform: iOS
+              sources:
+                - path: Presente
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: it.presente.app.personale
+                  PRODUCT_NAME: Presente
+                  TARGETED_DEVICE_FAMILY: "1"
+                  ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+                  INFOPLIST_FILE: Config/Info.plist
+                  CODE_SIGNING_ALLOWED: "NO"
+              info:
+                path: Config/Info.plist
+                properties:
+                  CFBundleDisplayName: Presente
+                  CFBundleShortVersionString: "$(MARKETING_VERSION)"
+                  CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+                  UILaunchScreen: {}
+                  UISupportedInterfaceOrientations:
+                    - UIInterfaceOrientationPortrait
+                  CFBundleURLTypes:
+                    - CFBundleURLName: it.presente.app.personale
+                      CFBundleURLSchemes:
+                        - presente
+          schemes:
+            Presente:
+              build:
+                targets:
+                  Presente: all
+          EOF
+          echo "--- Struttura finale ---"
+          find Presente Config project.yml -maxdepth 3
+
       - name: Installa XcodeGen
         run: brew install xcodegen
 
@@ -19,6 +81,7 @@ jobs:
 
       - name: Compila (senza firma)
         run: |
+          set -o pipefail
           xcodebuild \
             -project Presente.xcodeproj \
             -scheme Presente \
@@ -29,7 +92,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Presente|BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/Presente.app
+
+      - name: Mostra gli errori di compilazione
+        if: failure()
+        run: grep -E "error:" build.log | head -40 || true
 
       - name: Crea il file .ipa
         run: |
