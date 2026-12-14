@@ -16,6 +16,7 @@ enum XPRules {
     static let overLimitPenalty = 5
     static let questReward = 15
     static let restoreCost = 100
+    static let maxPauses = 2
 }
 
 // MARK: - App collegate
@@ -53,6 +54,8 @@ struct ScheduledSession: Codable, Identifiable, Hashable {
     var weekdays: Set<Int>
     var enabled: Bool = true
     var createdAt: Date = Date()
+    /// App che si possono aprire liberamente durante questa sessione
+    var allowedApps: Set<String> = []
 
     var durationMinutes: Int {
         let d = endMinute - startMinute
@@ -82,6 +85,31 @@ struct ScheduledSession: Codable, Identifiable, Hashable {
     ]
 }
 
+extension ScheduledSession {
+    enum CodingKeys: String, CodingKey {
+        case id, name, emoji, startMinute, endMinute, weekdays, enabled, createdAt, allowedApps
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Sessione"
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji) ?? "🎯"
+        startMinute = try c.decodeIfPresent(Int.self, forKey: .startMinute) ?? 540
+        endMinute = try c.decodeIfPresent(Int.self, forKey: .endMinute) ?? 600
+        weekdays = try c.decodeIfPresent(Set<Int>.self, forKey: .weekdays) ?? []
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        allowedApps = try c.decodeIfPresent(Set<String>.self, forKey: .allowedApps) ?? []
+    }
+}
+
+struct PauseInfo: Codable {
+    var count: Int = 0
+    var seconds: Double = 0
+    var last: Date = Date()
+}
+
 struct QuickSession: Codable {
     var start: Date
     var end: Date
@@ -96,6 +124,7 @@ struct ActiveSession: Equatable {
     let end: Date
     let isQuick: Bool
     let xp: Int
+    let allowedApps: Set<String>
 }
 
 // MARK: - Statistiche giornaliere
@@ -138,8 +167,10 @@ enum DayStatus {
 }
 
 struct InterceptRequest: Identifiable {
+    enum Kind { case open, expired, pauseEnded, praise }
     let id = UUID()
     let appName: String
+    var kind: Kind = .open
 }
 
 // MARK: - Stato salvato
@@ -159,12 +190,17 @@ struct AppState: Codable {
     var leagueTier: Int = 0
     var lastLeagueWeek: Date? = nil
     var leagueMessage: String? = nil
+    var quickAllowed: Set<String> = []
+    var pauseUntil: Date? = nil
+    var pauseKey: String? = nil
+    var pauses: [String: PauseInfo] = [:]
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
         case userName, onboarded, firstDay, totalXP, trackedApps, schedules, quick, days
         case allowedUntil, processed, broken, leagueTier, lastLeagueWeek, leagueMessage
+        case quickAllowed, pauseUntil, pauseKey, pauses
     }
 
     init(from decoder: Decoder) throws {
@@ -184,5 +220,9 @@ struct AppState: Codable {
         leagueTier = try c.decodeIfPresent(Int.self, forKey: .leagueTier) ?? d.leagueTier
         lastLeagueWeek = try c.decodeIfPresent(Date.self, forKey: .lastLeagueWeek)
         leagueMessage = try c.decodeIfPresent(String.self, forKey: .leagueMessage)
+        quickAllowed = try c.decodeIfPresent(Set<String>.self, forKey: .quickAllowed) ?? []
+        pauseUntil = try c.decodeIfPresent(Date.self, forKey: .pauseUntil)
+        pauseKey = try c.decodeIfPresent(String.self, forKey: .pauseKey)
+        pauses = try c.decodeIfPresent([String: PauseInfo].self, forKey: .pauses) ?? [:]
     }
 }

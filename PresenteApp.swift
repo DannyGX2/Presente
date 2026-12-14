@@ -1,8 +1,51 @@
 import SwiftUI
 import Combine
+import UIKit
+import UserNotifications
+
+/// Riceve i tocchi sulle notifiche (anche sui pulsanti) e li passa allo Store.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        Notifier.registerCategories()
+        return true
+    }
+
+    // Notifica arrivata mentre Presente è aperta: mostra subito la schermata.
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let info = notification.request.content.userInfo
+        let kind = info["kind"] as? String ?? ""
+        let app = info["app"] as? String ?? ""
+        if kind == "expired" || kind == "pause" {
+            DispatchQueue.main.async {
+                Store.shared.handleNotification(kind: kind, app: app, action: UNNotificationDefaultActionIdentifier)
+            }
+            completionHandler([])
+        } else {
+            completionHandler([.banner, .sound])
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        let kind = info["kind"] as? String ?? ""
+        let app = info["app"] as? String ?? ""
+        let action = response.actionIdentifier
+        DispatchQueue.main.async {
+            Store.shared.handleNotification(kind: kind, app: app, action: action)
+            completionHandler()
+        }
+    }
+}
 
 @main
 struct PresenteApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store.shared
     @Environment(\.scenePhase) private var scenePhase
 
