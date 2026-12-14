@@ -122,6 +122,12 @@ struct ScheduleRow: View {
                 }
                 Text(session.timeText).font(.subheadline).foregroundStyle(.secondary)
                 Text(session.daysText).font(.caption).foregroundStyle(.secondary)
+                if !session.allowedApps.isEmpty {
+                    Text("✅ Consentite: \(session.allowedApps.sorted().joined(separator: ", "))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 8) {
@@ -170,6 +176,13 @@ struct ScheduleEditor: View {
                 }
                 Section("Giorni") {
                     WeekdayPicker(selection: $session.weekdays)
+                }
+                Section {
+                    AllowedAppsList(selection: $session.allowedApps)
+                } header: {
+                    Text("App consentite")
+                } footer: {
+                    Text("Durante questa sessione queste app si aprono senza interruzioni. Le altre app collegate restano bloccate.")
                 }
                 Section {
                     HStack {

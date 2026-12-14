@@ -35,6 +35,21 @@ struct StatsView: View {
                         .padding(.top, 8)
 
                     Card {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            VStack(spacing: 14) {
+                                Text("Tempo in focus oggi").font(.title2.bold())
+                                Text("Il tuo record: \(DateUtil.durationText(store.bestFocusSeconds(now: context.date)))")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(Theme.blue)
+                                    .padding(.horizontal, 14).padding(.vertical, 6)
+                                    .background(Capsule().fill(Theme.blue.opacity(0.1)))
+                                FlipDigits(seconds: Int(store.liveFocusToday(now: context.date)))
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+
+                    Card {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Aperture di oggi").font(.title2.bold())
                             Text("\(today.totalOpens) aperture · \(today.resisted) volte hai resistito")

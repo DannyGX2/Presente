@@ -36,7 +36,7 @@ struct SettingsView: View {
                 Section {
                     Button("Azzera tutti i dati", role: .destructive) { confirmReset = true }
                 } footer: {
-                    Text("Presente – versione personale 1.0")
+                    Text("Presente – versione personale 1.2 (pause, app consentite, tempo scaduto)")
                 }
             }
             .navigationTitle("Profilo")
